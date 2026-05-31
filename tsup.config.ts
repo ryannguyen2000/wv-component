@@ -6,6 +6,10 @@ export default defineConfig({
   dts: true,
   platform: "browser",
   target: "es2020",
-  external: ["react", "react-dom", "zustand", "use-sync-external-store"],
+  external: ["react", "react-dom"],
   clean: true,
+  esbuildOptions(options) {
+    options.jsx = "automatic"; // dùng react/jsx-runtime tự động
+    options.jsxImportSource = "react";
+  },
 });
