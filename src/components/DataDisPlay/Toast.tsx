@@ -8,9 +8,6 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-// ================================
-// Types & Context (Giữ nguyên của bạn)
-// ================================
 type ToastType = "success" | "error" | "warning" | "info";
 
 interface ToastItem {
@@ -43,9 +40,6 @@ const toastStyles: Record<ToastType, { bg: string; icon: string }> = {
   info: { bg: "bg-blue-500", icon: "ℹ️" },
 };
 
-// ================================
-// Single Toast component (Đã gỡ logic dư thừa)
-// ================================
 function ToastMessage({
   toast,
   onRemove,
@@ -55,7 +49,6 @@ function ToastMessage({
 }) {
   const { bg, icon } = toastStyles[toast.type];
 
-  // Chỉ lo việc đếm ngược thời gian, animation để Framer lo
   useEffect(() => {
     const timer = setTimeout(() => {
       onRemove(toast.id);
@@ -85,9 +78,6 @@ function ToastMessage({
   );
 }
 
-// ================================
-// Toast Provider
-// ================================
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 

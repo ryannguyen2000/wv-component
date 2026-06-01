@@ -1,9 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { BottomSheet } from "./BottomSheet";
+import { Sheet, SheetHeader, SheetBody, SheetFooter } from "../Feedback/Sheet";
 
-// ================================
-// Types
-// ================================
 interface TimePickerProps {
   value?: { hour: number; minute: number };
   onChange?: (time: { hour: number; minute: number }) => void;
@@ -22,9 +19,6 @@ interface WheelColumnProps {
   align?: "left" | "right" | "center";
 }
 
-// ================================
-// Wheel Column (Giao diện chuẩn iOS)
-// ================================
 function WheelColumn({
   items,
   selectedIndex,
@@ -32,20 +26,30 @@ function WheelColumn({
   align = "center",
 }: WheelColumnProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const ITEM_HEIGHT = 44; // Chiều cao chuẩn xác để tạo độ khít như iOS
+  const ITEM_HEIGHT = 44;
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     container.scrollTop = selectedIndex * ITEM_HEIGHT;
-  }, [selectedIndex]);
+  }, [selectedIndex, items]);
 
   const handleScroll = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const index = Math.round(container.scrollTop / ITEM_HEIGHT);
-    const clamped = Math.max(0, Math.min(index, items.length - 1));
-    if (clamped !== selectedIndex) onChange(clamped);
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    scrollTimer.current = setTimeout(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      const index = Math.round(container.scrollTop / ITEM_HEIGHT);
+      const clamped = Math.max(0, Math.min(index, items.length - 1));
+
+      container.scrollTo({
+        top: clamped * ITEM_HEIGHT,
+        behavior: "smooth",
+      });
+
+      if (clamped !== selectedIndex) onChange(clamped);
+    }, 150); // Thêm debounce 150ms để tối ưu hiệu năng cuộn
   }, [items.length, selectedIndex, onChange]);
 
   const alignStyles = {
@@ -56,7 +60,8 @@ function WheelColumn({
 
   return (
     <div
-      className="relative flex-1 h-full z-10"
+      className="relative flex-1 h-full z-10 w-full"
+      onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -64,14 +69,11 @@ function WheelColumn({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="h-full w-full overflow-y-scroll snap-y snap-mandatory overscroll-contain [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] scrollbar-none"
-        style={{ touchAction: "pan-y" }}
+        className="h-full w-full overflow-y-auto snap-y snap-mandatory overscroll-contain no-scrollbar"
+        style={{ scrollBehavior: "auto", WebkitOverflowScrolling: "touch" }}
       >
-        {/* Khoảng trống để có thể cuộn item đầu/cuối vào giữa */}
         <div style={{ height: ITEM_HEIGHT * 2 }} />
-
         {items.map((item, i) => {
-          // Tính toán hiệu ứng 3D giả lập dựa trên khoảng cách tới trung tâm
           const distance = Math.abs(i - selectedIndex);
           const isSelected = distance === 0;
           const opacity = isSelected ? 1 : Math.max(0.3, 1 - distance * 0.25);
@@ -101,24 +103,21 @@ function WheelColumn({
               }}
             >
               <span
-                className={`${isSelected ? "text-gray-900 font-semibold" : "text-gray-600 font-medium"}`}
-                style={{ fontSize: 24 }}
+                className={`${isSelected ? "text-gray-900 font-semibold" : "text-gray-500 font-medium"}`}
+                style={{ fontSize: 22 }}
               >
                 {item.label}
               </span>
             </div>
           );
         })}
-
         <div style={{ height: ITEM_HEIGHT * 2 }} />
       </div>
     </div>
   );
 }
 
-// ================================
-// Helpers
-// ================================
+// Giữ nguyên logic khởi tạo chuẩn xác của ông
 function generateHours(min = 0, max = 23) {
   return Array.from({ length: max - min + 1 }, (_, i) => ({
     label: String(min + i).padStart(2, "0"),
@@ -143,13 +142,10 @@ function formatTime(hour: number, minute: number, locale: "vi" | "en") {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-// ================================
-// TimePicker
-// ================================
 export function TimePicker({
   value,
   onChange,
-  minuteStep = 1, // Để step=1 cho giống báo thức thực tế
+  minuteStep = 1,
   locale = "vi",
   label,
   placeholder,
@@ -187,19 +183,17 @@ export function TimePicker({
 
   return (
     <>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 w-full">
         {label && (
           <label className="text-sm font-medium text-gray-700">{label}</label>
         )}
         <button
           onClick={() => setIsOpen(true)}
-          className={[
-            "flex items-center justify-between w-full px-4 py-3 rounded-xl border transition-all bg-white text-left",
+          className={`flex items-center justify-between w-full px-4 py-3 rounded-xl border transition-all bg-white text-left ${
             value
               ? "border-indigo-300 text-gray-900"
-              : "border-gray-200 text-gray-400",
-            "hover:border-indigo-400 focus:outline-none focus:border-indigo-500",
-          ].join(" ")}
+              : "border-gray-200 text-gray-400"
+          } hover:border-indigo-400 focus:outline-none focus:border-indigo-500`}
         >
           <span className="text-sm">
             {value
@@ -221,51 +215,62 @@ export function TimePicker({
         </button>
       </div>
 
-      <BottomSheet
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title={locale === "vi" ? "Chọn giờ" : "Select time"}
-      >
-        <div className="flex flex-col gap-6 pt-2">
-          {/* ĐÃ SỬA: Thay h-55 thành h-[220px] hoặc h-56 */}
-          <div className="relative h-[220px] mx-4 rounded-xl overflow-hidden bg-white">
-            <div className="absolute top-1/2 left-0 right-0 -translate-y-1/2 h-11 bg-gray-100/80 rounded-lg pointer-events-none" />
+      <Sheet open={isOpen} onClose={() => setIsOpen(false)} layout="docked">
+        <SheetHeader title={locale === "vi" ? "Chọn giờ" : "Select time"} />
 
-            <div className="absolute inset-0 flex items-center justify-center">
-              <WheelColumn
-                items={hours}
-                selectedIndex={hourIndex}
-                onChange={setHourIndex}
-                align="right"
-              />
+        <SheetBody horizontalSpace={false}>
+          <div className="relative flex justify-center items-center w-full max-w-[280px] mx-auto h-[220px] overflow-hidden bg-white mt-2">
+            {/* Active Indicator 2 viền chuẩn iOS */}
+            <div className="absolute top-1/2 left-4 right-4 h-[44px] -translate-y-1/2 z-0 border-t border-b border-gray-200 pointer-events-none" />
 
-              <div className="w-10 flex items-center justify-center pb-1 z-10 select-none pointer-events-none">
-                <span className="text-2xl font-bold text-gray-900 animate-pulse">
+            {/* Lớp Fade che mờ Gradient */}
+            <div className="absolute top-0 left-0 right-0 h-[88px] bg-gradient-to-b from-white via-white/80 to-transparent pointer-events-none z-20" />
+            <div className="absolute bottom-0 left-0 right-0 h-[88px] bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-20" />
+
+            <div className="absolute inset-0 flex items-center justify-center px-4">
+              <div className="relative z-10 flex-1 h-full flex flex-col items-center">
+                <WheelColumn
+                  items={hours}
+                  selectedIndex={hourIndex}
+                  onChange={setHourIndex}
+                  align="right"
+                />
+              </div>
+
+              {/* Căn giữa hoàn hảo cho dấu : */}
+              <div className="w-8 flex items-center justify-center pb-1 z-10 select-none pointer-events-none">
+                <span className="text-[26px] font-medium text-gray-900 mb-1 opacity-80">
                   :
                 </span>
               </div>
 
-              <WheelColumn
-                items={minutes}
-                selectedIndex={minuteIndex}
-                onChange={setMinuteIndex}
-                align="left"
-              />
+              <div className="relative z-10 flex-1 h-full flex flex-col items-center">
+                <WheelColumn
+                  items={minutes}
+                  selectedIndex={minuteIndex}
+                  onChange={setMinuteIndex}
+                  align="left"
+                />
+              </div>
             </div>
+          </div>
+        </SheetBody>
 
-            {/* ĐÃ SỬA: Thay h-22 thành h-[88px] hoặc h-24 */}
-            <div className="absolute top-0 left-0 right-0 h-[88px] bg-gradient-to-b from-white via-white/80 to-transparent pointer-events-none z-20" />
-            <div className="absolute bottom-0 left-0 right-0 h-[88px] bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-20" />
+        <SheetFooter className="flex-col gap-3">
+          <div className="w-full py-3 bg-indigo-50/70 rounded-xl text-center">
+            <span className="text-[15px] font-bold text-indigo-600">
+              {formatTime(selectedHour, selectedMinute, locale)}
+            </span>
           </div>
 
           <button
             onClick={handleConfirm}
-            className="mx-4 mb-2 py-4 bg-indigo-600 text-white text-[17px] font-semibold rounded-2xl hover:bg-indigo-700 active:bg-indigo-800 active:scale-95 transition-all"
+            className="w-full py-3.5 bg-indigo-600 text-white font-semibold rounded-2xl hover:bg-indigo-700 active:scale-[0.98] transition-all text-[16px]"
           >
-            {locale === "vi" ? "Xong" : "Done"}
+            {locale === "vi" ? "Xác nhận" : "Confirm"}
           </button>
-        </div>
-      </BottomSheet>
+        </SheetFooter>
+      </Sheet>
     </>
   );
 }

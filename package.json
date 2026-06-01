@@ -1,6 +1,6 @@
 {
   "name": "@baodev/mini-app-component",
-  "version": "1.0.3",
+  "version": "1.0.7",
   "type": "module",
   "description": "WEBVIEW COMPONENT",
   "main": "src/index.ts",
@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "lucide-react": "^1.17.0",
     "tailwind-merge": "^3.6.0"
   }
 }
